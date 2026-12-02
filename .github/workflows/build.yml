@@ -10,6 +10,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fix hidden res folder
+        run: |
+          mkdir -p app/src/main/res
+          for d in app/*src/main/res; do
+            if [ -d "$d" ] && [ "$d" != "app/src/main/res" ]; then
+              cp -r "$d"/* app/src/main/res/
+            fi
+          done
       - uses: actions/setup-java@v4
         with:
           java-version: '17'
