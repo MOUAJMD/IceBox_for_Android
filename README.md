@@ -13,7 +13,7 @@
 
 ### 核心特性
 
-- 冰箱列表管理：点击右上角 `+` 自由勾选需要管控的应用，支持关键字搜索与「显示系统应用」开关（默认关闭），系统应用附带醒目标识防误冻；长按列表卡片可快速移出。
+- 冰箱列表管理：点击右上角 `+` 自由勾选需要管控的应用，已勾选应用自动置顶，支持关键字搜索与「显示系统应用」开关（默认关闭），系统应用附带醒目标识防误冻；长按列表卡片可快速移出。
 - 智能状态排序：已解冻的应用自动置顶显示，已冻结应用按名称顺序排列在下方，查找与管理更直观。
 - 一键批量冻结：通过单条常驻 `su` 会话批量执行冻结命令，毫秒级响应，告别逐个操作的繁琐。
 - 点击解冻直达：点击已冻结的应用卡片，自动解冻并直接启动；也可点击卡片右侧快捷按钮单独切换状态。
@@ -45,7 +45,12 @@
 
 编译生成的安装包位于 `app/build/outputs/apk/debug/app-debug.apk`。
 
+### 更新日志
+**v3.2**
+- **选择列表体验优化**：选择冻结应用列表中，已勾选的应用自动置顶显示，方便快速查看与调整。
+- **IceBox-Helper 修复**：修复临时解冻后无法自动回冻的前台窗口检测问题，优化为仅匹配 `mCurrentFocus` 焦点行，提升状态判定准确率。
 ### 开源协议
+
 
 本项目基于 MIT License 开源。
 
@@ -57,7 +62,7 @@ A lightweight, **Root-required**, Material Design 3 Expressive (MD3E) Android ap
 
 ### Features
 
-- Curated Freeze List: Tap the top-right `+` button to select apps to manage, featuring instant keyword search, an optional "Show System Apps" toggle (disabled by default) with clear system badges to prevent accidental freezing, and long-press removal.
+- Curated Freeze List: Tap the top-right `+` button to select apps to manage, featuring checked apps pinned to the top, instant keyword search, an optional "Show System Apps" toggle (disabled by default) with clear system badges to prevent accidental freezing, and long-press removal.
 - Smart Status Sorting: Unfrozen apps are automatically pinned to the top of the list for quick access, while frozen apps are sorted alphabetically below.
 - One-Tap Batch Freeze: Executes batch disable commands through a single persistent `su` session for millisecond-level response.
 - Tap to Unfreeze & Launch: Tapping a frozen app automatically re-enables and launches it immediately; individual toggle buttons are also available on each card.
@@ -89,6 +94,10 @@ Clone the repository and build with Gradle (JDK 17 and Android SDK required):
 
 The output APK will be generated at `app/build/outputs/apk/debug/app-debug.apk`.
 
+### Changelog
+**v3.2**
+- **Selection List Optimization**: Checked apps are automatically pinned to the top in the freeze-selection list for easier viewing and management.
+- **IceBox-Helper Fix**: Fixed an issue where apps failed to auto-refreeze after temporary unfreezing by narrowing foreground window detection to match only the `mCurrentFocus` line.
 ### License
 
 This project is licensed under the MIT License.
