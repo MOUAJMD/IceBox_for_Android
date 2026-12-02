@@ -2,6 +2,7 @@ package com.mouajmd.IceBox
 
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -21,6 +22,9 @@ import java.util.ArrayDeque
 
 object ShortcutHelper {
 
+    const val ACTION_LAUNCH_SHORTCUT = "com.mouajmd.IceBox.ACTION_LAUNCH_SHORTCUT"
+    const val EXTRA_PACKAGE_NAME = "extra_package_name"
+
     private const val ACTION_PINNED = "com.mouajmd.IceBox.ACTION_SHORTCUT_PINNED"
     private val mainHandler = Handler(Looper.getMainLooper())
     private val pendingQueue = ArrayDeque<String>()
@@ -30,16 +34,12 @@ object ShortcutHelper {
 
     private val pinReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            // 上一个已确认添加到桌面，短暂延迟后弹出下一个，避免桌面并发冲突
             mainHandler.postDelayed({
                 processNextInQueue()
             }, 350)
         }
     }
 
-    /**
-     * 为单个应用请求创建桌面快捷方式（Adaptive 满铺图标，指向 ShortcutLaunchActivity）
-     */
     fun createShortcutForPackage(
         context: Context,
         packageName: String,
@@ -53,16 +53,17 @@ object ShortcutHelper {
             val drawable = pm.getApplicationIcon(appInfo)
             val iconCompat = buildAdaptiveIconCompat(drawable)
 
-            val launchIntent = Intent(context, ShortcutLaunchActivity::class.java).apply {
-                action = Intent.ACTION_VIEW
-                putExtra(ShortcutLaunchActivity.EXTRA_PACKAGE_NAME, packageName)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            val mainComponent = ComponentName(context, MainActivity::class.java)
+            val launchIntent = Intent(ACTION_LAUNCH_SHORTCUT).apply {
+                component = mainComponent
+                putExtra(EXTRA_PACKAGE_NAME, packageName)
             }
 
-            val shortcutInfo = ShortcutInfoCompat.Builder(context, "icebox_shortcut_$packageName")
+            val shortcutInfo = ShortcutInfoCompat.Builder(context, "icebox_pin_$packageName")
                 .setShortLabel(label)
                 .setLongLabel(label)
                 .setIcon(iconCompat)
+                .setActivity(mainComponent)
                 .setIntent(launchIntent)
                 .build()
 
@@ -80,10 +81,6 @@ object ShortcutHelper {
         }
     }
 
-    /**
-     * 串行队列为多个受管应用逐个请求创建桌面快捷方式：
-     * 点完第 1 个「添加到主屏幕」后，收到系统回调再自动弹出第 2 个，绝不互相顶掉。
-     */
     fun createShortcutsForAll(context: Context, packages: Collection<String>): Int =
         createShortcutsSequentially(context, packages)
 
@@ -133,27 +130,17 @@ object ShortcutHelper {
         }
         val ok = createShortcutForPackage(ctx, nextPkg, withCallback = true)
         if (!ok) {
-            // 当前包创建失败则跳过，继续下一个
             mainHandler.post { processNextInQueue() }
         }
     }
 
-    /**
-     * 使用 AdaptiveBitmap 渲染图标，避免在类原生桌面上被强制缩小塞进白圆里
-     */
     private fun buildAdaptiveIconCompat(drawable: Drawable): IconCompat {
         val fullSize = 216
         val bitmap = Bitmap.createBitmap(fullSize, fullSize, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && drawable is AdaptiveIconDrawable) {
-            // AdaptiveIconDrawable 的背景+前景本身就是按 108dp 全尺寸设计的，直接满画布绘制即可完美贴合系统裁切
             drawable.setBounds(0, 0, fullSize, fullSize)
-            drawable.draw(canvas)
-        } else if (drawable is BitmapDrawable && drawable.bitmap != null) {
-            // 非自适应图标按 Adaptive 安全区（约 72% 居中）绘制，防止边缘被桌面裁切
-            val pad = (fullSize * 0.14f).toInt()
-            drawable.setBounds(pad, pad, fullSize - pad, fullSize - pad)
             drawable.draw(canvas)
         } else {
             val pad = (fullSize * 0.14f).toInt()

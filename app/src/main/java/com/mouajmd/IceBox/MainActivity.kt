@@ -132,9 +132,47 @@ object IconCache {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val shortcutPkg = intent?.takeIf {
+            it.action == ShortcutHelper.ACTION_LAUNCH_SHORTCUT
+        }?.getStringExtra(ShortcutHelper.EXTRA_PACKAGE_NAME)
+
+        if (!shortcutPkg.isNullOrBlank()) {
+            launchFrozenPackageSilently(shortcutPkg)
+            return
+        }
+
         requestMaxRefreshRate()
         enableEdgeToEdge()
         setContent { FrostTheme { FrostVaultScreen() } }
+    }
+
+    private fun launchFrozenPackageSilently(pkg: String) {
+        Thread {
+            try {
+                RootShell.unfreezeApp(pkg)
+                var launchIntent: Intent? = null
+                repeat(10) {
+                    launchIntent = packageManager.getLaunchIntentForPackage(pkg)
+                    if (launchIntent != null) return@repeat
+                    Thread.sleep(80)
+                }
+                val target = launchIntent
+                if (target != null) {
+                    target.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    startActivity(target)
+                } else {
+                    runOnUiThread {
+                        Toast.makeText(applicationContext, "无法启动应用: $pkg", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    Toast.makeText(applicationContext, "解冻启动失败: ${e.message}", Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                runOnUiThread { finishAndRemoveTask() }
+            }
+        }.start()
     }
 
     private fun requestMaxRefreshRate() {
