@@ -392,7 +392,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
         title = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "极简冰箱",
+                    text = "关于 极简冰箱 v3.2",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -402,7 +402,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
-                        text = "v2.0 · Material 3 Expressive",
+                        text = "v3.2 · Material 3 Expressive",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
@@ -562,9 +562,9 @@ fun AppPickerBottomSheet(
     onDismiss: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
-    val filtered = remember(allApps, query) {
-        if (query.isBlank()) allApps
-        else allApps.filter { it.name.contains(query, true) || it.packageName.contains(query, true) }
+    val filtered = remember(allApps, selectedPackages, query) {
+        (if (query.isBlank()) allApps
+        else allApps.filter { it.name.contains(query, true) || it.packageName.contains(query, true) }).sortedByDescending { it.packageName in selectedPackages }
     }
 
     ModalBottomSheet(
