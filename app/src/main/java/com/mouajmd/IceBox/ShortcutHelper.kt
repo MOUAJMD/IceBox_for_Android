@@ -1,50 +1,26 @@
 package com.mouajmd.IceBox
 
-import android.app.PendingIntent
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import androidx.core.content.ContextCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
-import java.util.ArrayDeque
 
 object ShortcutHelper {
 
     const val ACTION_LAUNCH_SHORTCUT = "com.mouajmd.IceBox.ACTION_LAUNCH_SHORTCUT"
     const val EXTRA_PACKAGE_NAME = "extra_package_name"
 
-    private const val ACTION_PINNED = "com.mouajmd.IceBox.ACTION_SHORTCUT_PINNED"
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val pendingQueue = ArrayDeque<String>()
-    private var isProcessingQueue = false
-    private var receiverRegistered = false
-    private var appContextRef: Context? = null
-
-    private val pinReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            mainHandler.postDelayed({
-                processNextInQueue()
-            }, 350)
-        }
-    }
-
-    fun createShortcutForPackage(
-        context: Context,
-        packageName: String,
-        withCallback: Boolean = false
-    ): Boolean {
+    /**
+     * 为单个应用请求创建桌面快捷方式（Adaptive 满铺原图标，绑定 MainActivity 静默启动）
+     */
+    fun createShortcutForPackage(context: Context, packageName: String): Boolean {
         if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return false
         return try {
             val pm = context.packageManager
@@ -67,70 +43,9 @@ object ShortcutHelper {
                 .setIntent(launchIntent)
                 .build()
 
-            val callbackIntentSender = if (withCallback) {
-                val callbackIntent = Intent(ACTION_PINNED).setPackage(context.packageName)
-                val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                PendingIntent.getBroadcast(context, packageName.hashCode(), callbackIntent, flags).intentSender
-            } else {
-                null
-            }
-
-            ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, callbackIntentSender)
+            ShortcutManagerCompat.requestPinShortcut(context, shortcutInfo, null)
         } catch (_: Exception) {
             false
-        }
-    }
-
-    fun createShortcutsForAll(context: Context, packages: Collection<String>): Int =
-        createShortcutsSequentially(context, packages)
-
-    @Synchronized
-    fun createShortcutsSequentially(context: Context, packages: Collection<String>): Int {
-        if (packages.isEmpty()) return 0
-        if (!ShortcutManagerCompat.isRequestPinShortcutSupported(context)) return 0
-
-        val appCtx = context.applicationContext
-        appContextRef = appCtx
-        if (!receiverRegistered) {
-            val filter = IntentFilter(ACTION_PINNED)
-            ContextCompat.registerReceiver(
-                appCtx,
-                pinReceiver,
-                filter,
-                ContextCompat.RECEIVER_NOT_EXPORTED
-            )
-            receiverRegistered = true
-        }
-
-        var added = 0
-        for (pkg in packages) {
-            if (!pendingQueue.contains(pkg)) {
-                pendingQueue.addLast(pkg)
-                added++
-            }
-        }
-
-        if (!isProcessingQueue) {
-            isProcessingQueue = true
-            mainHandler.post { processNextInQueue() }
-        }
-        return added
-    }
-
-    @Synchronized
-    private fun processNextInQueue() {
-        val ctx = appContextRef
-        if (ctx == null || pendingQueue.isEmpty()) {
-            isProcessingQueue = false
-            return
-        }
-        val nextPkg = pendingQueue.pollFirst() ?: run {
-            isProcessingQueue = false
-            return
-        }
-        val ok = createShortcutForPackage(ctx, nextPkg, withCallback = true)
-        if (!ok) {
-            mainHandler.post { processNextInQueue() }
         }
     }
 

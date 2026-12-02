@@ -250,6 +250,8 @@ fun FrostVaultScreen() {
     var showSettingsSheet by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var actionTargetApp by remember { mutableStateOf<AppItem?>(null) }
+    var batchShortcutApps by remember { mutableStateOf<List<AppItem>>(emptyList()) }
+    var batchShortcutIndex by remember { mutableStateOf(0) }
     var showChangelogDialog by remember {
         mutableStateOf(prefs.getInt(KEY_LAST_SEEN_VERSION, 0) < CURRENT_VERSION_CODE)
     }
@@ -309,8 +311,8 @@ fun FrostVaultScreen() {
         scope.launch {
             reloadManagedApps(newSet, syncToHelper = true)
         }
-        if (autoCreateShortcuts && added.isNotEmpty()) {
-            ShortcutHelper.createShortcutsSequentially(context, added)
+        if (autoCreateShortcuts && added.size == 1) {
+            ShortcutHelper.createShortcutForPackage(context, added.first())
         }
     }
 
@@ -645,12 +647,10 @@ fun FrostVaultScreen() {
                             Toast.makeText(context, "已开启，后续加入冰箱的应用将自动创建桌面图标", Toast.LENGTH_SHORT).show()
                         } else {
                             showSettingsSheet = false
-                            val count = ShortcutHelper.createShortcutsSequentially(context, managedPackages)
-                            Toast.makeText(
-                                context,
-                                "将依次为 $count 个应用弹出桌面添加确认，点完一个自动弹下一个",
-                                Toast.LENGTH_LONG
-                            ).show()
+                            if (boxApps.isNotEmpty()) {
+                                batchShortcutApps = boxApps
+                                batchShortcutIndex = 0
+                            }
                         }
                     }
                 },
@@ -662,6 +662,62 @@ fun FrostVaultScreen() {
                     showAboutDialog = true
                 },
                 onDismiss = { showSettingsSheet = false }
+            )
+        }
+
+        if (batchShortcutApps.isNotEmpty() && batchShortcutIndex < batchShortcutApps.size) {
+            val currentApp = batchShortcutApps[batchShortcutIndex]
+            val total = batchShortcutApps.size
+            val idx = batchShortcutIndex
+            AlertDialog(
+                onDismissRequest = { batchShortcutApps = emptyList() },
+                shape = RoundedCornerShape(28.dp),
+                title = {
+                    Text(
+                        text = "创建桌面图标 (${idx + 1}/$total)",
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "当前应用：${currentApp.name}",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "点击下方「创建图标」弹出系统窗口；若点「添加到主屏幕」无反应，请直接按住弹窗中的图标拖到桌面，完成后回来点下一个。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                },
+                confirmButton = {
+                    Button(
+                        onClick = {
+                            ShortcutHelper.createShortcutForPackage(context, currentApp.packageName)
+                            if (idx + 1 < total) {
+                                batchShortcutIndex = idx + 1
+                            } else {
+                                batchShortcutApps = emptyList()
+                            }
+                        }
+                    ) {
+                        Text(if (idx + 1 < total) "创建并准备下一个" else "创建最后一个")
+                    }
+                },
+                dismissButton = {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        if (idx + 1 < total) {
+                            TextButton(onClick = { batchShortcutIndex = idx + 1 }) {
+                                Text("跳过")
+                            }
+                        }
+                        TextButton(onClick = { batchShortcutApps = emptyList() }) {
+                            Text("结束")
+                        }
+                    }
+                }
             )
         }
 
