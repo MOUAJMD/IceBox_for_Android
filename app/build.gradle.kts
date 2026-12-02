@@ -11,8 +11,8 @@ android {
         applicationId = "com.mouajmd.IceBox"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 320
+        versionName = "3.2"
     }
     buildFeatures { compose = true }
     compileOptions {
