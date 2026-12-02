@@ -1,0 +1,2 @@
+-keep class com.mouajmd.IceBox.ShortcutLaunchActivity { *; }
+-keep class com.mouajmd.IceBox.MainActivity { *; }
