@@ -177,7 +177,7 @@ class MainHook : IXposedHookLoadPackage {
     private fun isAppInForeground(pkg: String): Boolean {
         return try {
             val output = runShell("dumpsys window displays")
-            output.contains("mCurrentFocus=Window{") && output.contains(" $pkg/")
+            output.lineSequence().any { it.trim().startsWith("mCurrentFocus=Window{") && it.contains(" $pkg/") }
         } catch (_: Throwable) {
             false
         }
